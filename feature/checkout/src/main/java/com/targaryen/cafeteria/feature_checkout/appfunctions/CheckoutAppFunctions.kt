@@ -15,6 +15,7 @@ import kotlinx.coroutines.tasks.await
 import org.koin.core.annotation.Single
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 /**
  * Informações e status do último pedido realizado pelo usuário imperial.
@@ -68,7 +69,7 @@ data class DeliveryAddressResponse(
  */
 @AppFunctionSerializable(isDescribedByKDoc = true)
 data class PrepareCheckoutPaymentRequest(
-    /** Método de pagamento desejado (ex: "PIX", "CARTAO", "MERCADO_PAGO"). */
+    /** Preferência informativa de meio de pagamento (a seleção final ocorre no Checkout Pro do Mercado Pago). */
     val paymentMethod: String? = null,
 )
 
@@ -326,8 +327,8 @@ class CheckoutAppFunctions(
             paymentMethod = paymentMethod,
             message =
                 "Confirmação humana obrigatória: pedido ($itemsSummary) no total de $totalPrice " +
-                    "Dragões de Ouro para $addressSummary via $paymentMethod. " +
-                    "Confirme com o usuário antes de chamar confirmCheckoutPayment.",
+                    "Dragões de Ouro para $addressSummary (preferência: $paymentMethod; seleção final no " +
+                    "Checkout Pro do Mercado Pago). Confirme com o usuário antes de chamar confirmCheckoutPayment.",
         )
     }
 
@@ -357,16 +358,21 @@ class CheckoutAppFunctions(
         userId: String?,
         pending: PendingCheckoutConfirmation?,
         cartItems: List<Product>,
-    ): String? =
-        when {
+    ): String? {
+        val currentSummary = buildItemsSummary(cartItems)
+        val currentTotal = cartItems.sumOf { product -> product.price * product.quantityInCart }
+        return when {
             userId == null -> MSG_UNAUTHENTICATED
             pending == null -> "Token de confirmação inválido ou já utilizado. Prepare o checkout novamente."
             pending.userId != userId -> "Token de confirmação pertence a outro usuário autenticado."
             System.currentTimeMillis() > pending.expiresAtMillis ->
                 "Token de confirmação expirado. Prepare o checkout novamente."
             cartItems.isEmpty() -> "Seu carrinho ficou vazio antes da confirmação do pagamento."
+            currentSummary != pending.itemsSummary || abs(currentTotal - pending.totalPrice) > PRICE_EPSILON ->
+                "O carrinho foi alterado após a cotação. Prepare o checkout novamente para confirmar o novo valor."
             else -> null
         }
+    }
 
     private suspend fun executePaymentAndSaveOrder(
         pending: PendingCheckoutConfirmation,
@@ -395,6 +401,7 @@ class CheckoutAppFunctions(
     companion object {
         private const val CEP_LENGTH = 8
         private const val CONFIRMATION_TTL_MILLIS = 300_000L
+        private const val PRICE_EPSILON = 0.01
         private const val DEFAULT_PAYMENT_METHOD = "MERCADO_PAGO"
         private const val STATUS_UNAUTHENTICATED = "Não Autenticado"
         private const val MSG_UNAUTHENTICATED =

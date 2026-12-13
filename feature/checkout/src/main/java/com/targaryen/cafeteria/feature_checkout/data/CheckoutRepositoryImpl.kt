@@ -11,6 +11,9 @@ import com.targaryen.cafeteria.feature_catalog.catalog.domain.model.Product
 import com.targaryen.cafeteria.feature_checkout.domain.CheckoutRepository
 import kotlinx.coroutines.tasks.await
 import org.koin.core.annotation.Single
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 @Single
 class CheckoutRepositoryImpl(
@@ -50,11 +53,16 @@ class CheckoutRepositoryImpl(
                 failure = "cafeteria://checkout/failure",
                 pending = "cafeteria://checkout/pending",
             )
+        val now = OffsetDateTime.now(ZoneOffset.UTC)
+        val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
         val request =
             MpPreferenceRequest(
                 items = items,
                 backUrls = backUrls,
                 autoReturn = "all",
+                expires = true,
+                expirationDateFrom = now.format(formatter),
+                expirationDateTo = now.plusMinutes(PREFERENCE_EXPIRATION_MINUTES).format(formatter),
             )
         return mercadoPagoDataSource.createPreference(request)
     }
@@ -113,5 +121,6 @@ class CheckoutRepositoryImpl(
         private const val STATUS_PENDING = "Pendente"
         private const val STATUS_CANCELLED = "Cancelado"
         private const val ERROR_EMPTY_CART = "Carrinho vazio"
+        private const val PREFERENCE_EXPIRATION_MINUTES = 5L
     }
 }

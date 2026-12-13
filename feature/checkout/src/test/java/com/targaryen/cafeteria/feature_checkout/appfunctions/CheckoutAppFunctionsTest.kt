@@ -230,6 +230,39 @@ class CheckoutAppFunctionsTest {
             assertTrue(replay.message.contains("Token de confirmação inválido"))
         }
 
+    @Test
+    fun confirmCheckoutPayment_whenCartChangedAfterPrepare_returnsFailure() =
+        runTest {
+            stubAuthenticatedCheckoutFlow()
+
+            val prepared =
+                checkoutAppFunctions.prepareCheckoutPayment(
+                    PrepareCheckoutPaymentRequest(paymentMethod = "PIX"),
+                )
+            assertTrue(prepared.requiresConfirmation)
+
+            val alteredProduct =
+                Product(
+                    id = "1",
+                    name = "Expresso Valíria",
+                    description = "Café forte",
+                    price = 12.5,
+                    imageUrl = "",
+                    category = "Cafés",
+                    isFavorite = false,
+                    quantityInCart = 3,
+                )
+            every { catalogRepository.getProducts() } returns flowOf(listOf(alteredProduct))
+
+            val confirmed =
+                checkoutAppFunctions.confirmCheckoutPayment(
+                    ConfirmCheckoutPaymentRequest(confirmationToken = prepared.confirmationToken),
+                )
+
+            assertFalse(confirmed.success)
+            assertTrue(confirmed.message.contains("carrinho foi alterado"))
+        }
+
     private fun stubAuthenticatedCheckoutFlow() {
         every { firebaseAuth.currentUser } returns mockUser
         every { mockUser.uid } returns "user_123"
