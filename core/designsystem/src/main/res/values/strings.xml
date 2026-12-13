@@ -34,9 +34,6 @@
     <string name="cart_subtitle">As suas provisões e elixires reais estão ordenados. Sele a partilha antes que a frota de guerra zarpe.</string>
     <string name="cart_empty_title">BÚSSOLA DE BANQUETES</string>
     <string name="cart_empty_desc">Seu baú de banquetes está vazio. Visite o catálogo e ordene suas provisões.</string>
-    <string name="cart_label_subtotal">Subtotal das Provisões</string>
-    <string name="cart_label_shipping">Tributo do Corvo (Frete)</string>
-    <string name="cart_label_shipping_free">Grátis (Imperial)</string>
     <string name="cart_label_total">Tributo Real (Total)</string>
     <string name="cart_button_checkout">🔥 SELAR E ENVIAR BANQUETE</string>
 </resources>
