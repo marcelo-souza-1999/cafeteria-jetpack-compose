@@ -45,7 +45,6 @@ private const val ANDROID_16_API_LEVEL = 36
  * Expõe as ações e ferramentas de domínio da Cafeteria para o sistema operacional Android,
  * permitindo que agentes de IA e assistentes executem comandos em segundo plano.
  */
-@Suppress("TooManyFunctions") // Ponto de entrada único exigido pelo @AppFunctionServiceEntryPoint
 @RequiresApi(ANDROID_16_API_LEVEL)
 @AppFunctionServiceEntryPoint(
     serviceName = "CafeteriaAppFunctionService",
