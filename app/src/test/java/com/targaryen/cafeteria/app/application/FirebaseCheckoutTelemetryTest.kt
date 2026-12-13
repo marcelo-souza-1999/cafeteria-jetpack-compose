@@ -1,5 +1,6 @@
 package com.targaryen.cafeteria.app.application
 
+import android.app.Application
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.targaryen.cafeteria.core_network.tracker.PaymentStatus
@@ -9,8 +10,10 @@ import io.mockk.verify
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class FirebaseCheckoutTelemetryTest {
     private val appLogger: AppLogger = mockk(relaxed = true)
     private val analytics: FirebaseAnalytics = mockk(relaxed = true)

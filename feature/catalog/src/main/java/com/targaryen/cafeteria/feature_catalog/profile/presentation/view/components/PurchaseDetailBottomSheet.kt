@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,7 @@ import com.targaryen.cafeteria.core_designsystem.theme.SilverHair
 import com.targaryen.cafeteria.core_designsystem.theme.TargaryenTheme
 import com.targaryen.cafeteria.core_designsystem.theme.TargaryenWhite
 import com.targaryen.cafeteria.core_designsystem.theme.ValyrianGold
+import com.targaryen.cafeteria.feature_catalog.R
 import com.targaryen.cafeteria.feature_catalog.profile.domain.model.PurchaseHistoryItem
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -86,6 +88,23 @@ fun PurchaseDetailBottomSheet(
                     text = "Status: ${item.status}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = DimmedGold,
+                )
+            }
+
+            val reason = item.cancellationReason
+            if (item.status == stringResource(R.string.status_cancelled) && !reason.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(TargaryenTheme.dimens.spaceMedium))
+                Text(
+                    text = stringResource(R.string.order_cancellation_reason_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(TargaryenTheme.dimens.spaceExtraSmall))
+                Text(
+                    text = reason,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TargaryenWhite,
                 )
             }
 

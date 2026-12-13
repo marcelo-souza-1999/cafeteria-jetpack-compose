@@ -12,7 +12,6 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +34,6 @@ import com.targaryen.cafeteria.core_designsystem.theme.TargaryenTheme
 import com.targaryen.cafeteria.core_designsystem.theme.TargaryenWhite
 import com.targaryen.cafeteria.core_designsystem.theme.ValyrianGold
 import com.targaryen.cafeteria.core_designsystem.R as DesignSystemR
-import com.targaryen.cafeteria.feature_catalog.R as CatalogR
 
 private const val BRAND_LOGO_SCALE = 1.3f
 
@@ -44,7 +42,6 @@ internal fun CatalogDrawerContent(
     currentTab: TargaryenTab,
     onTabClick: (TargaryenTab) -> Unit,
     onLogoutClick: () -> Unit,
-    onDebugSimulatorClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ModalDrawerSheet(
@@ -182,32 +179,6 @@ internal fun CatalogDrawerContent(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        if (com.targaryen.cafeteria.feature_catalog.BuildConfig.DEBUG) {
-            NavigationDrawerItem(
-                label = {
-                    Text(
-                        stringResource(CatalogR.string.voice_command_drawer_title),
-                        color = ValyrianGold,
-                    )
-                },
-                selected = false,
-                onClick = onDebugSimulatorClick,
-                icon = {
-                    Icon(
-                        Icons.Default.Mic,
-                        contentDescription = null,
-                        tint = ValyrianGold,
-                    )
-                },
-                colors =
-                    NavigationDrawerItemDefaults.colors(
-                        selectedContainerColor = Color.Transparent,
-                        unselectedContainerColor = Color.Transparent,
-                    ),
-                modifier = Modifier.padding(horizontal = TargaryenTheme.dimens.spaceSmall),
-            )
-        }
-
         NavigationDrawerItem(
             label = {
                 Text(
@@ -243,7 +214,6 @@ fun CatalogDrawerContentPreview() {
             currentTab = TargaryenTab.CATALOG,
             onTabClick = {},
             onLogoutClick = {},
-            onDebugSimulatorClick = {},
         )
     }
 }

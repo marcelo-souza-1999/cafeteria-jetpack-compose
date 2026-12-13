@@ -83,12 +83,19 @@ class CheckoutViewModel(
                             val orderStatus = if (status == PaymentStatus.SUCCESS) "Aprovado" else "Pendente"
 
                             viewModelScope.launch {
-                                checkoutRepository.saveOrder(
-                                    userId = userId,
-                                    itemsSummary = itemsSummary,
-                                    totalPrice = totalPrice,
-                                    status = orderStatus,
-                                )
+                                checkoutRepository
+                                    .saveOrder(
+                                        userId = userId,
+                                        itemsSummary = itemsSummary,
+                                        totalPrice = totalPrice,
+                                        status = orderStatus,
+                                    ).onSuccess { orderId ->
+                                        if (status == PaymentStatus.PENDING) {
+                                            runtimeDependencies.pendingOrderExpirationScheduler.scheduleExpiration(
+                                                orderId,
+                                            )
+                                        }
+                                    }
                             }
                         }
 

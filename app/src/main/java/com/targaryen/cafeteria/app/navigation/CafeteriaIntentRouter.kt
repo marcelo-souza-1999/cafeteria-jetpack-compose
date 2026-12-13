@@ -65,6 +65,7 @@ private fun extractSearchQuery(
 class CafeteriaIntentRouter(
     private val paymentStatusTracker: PaymentStatusTracker,
     private val catalogRepository: CatalogRepository,
+    private val deepLinkCheckoutHandler: DeepLinkCheckoutHandler,
     private val appActionNavigationTracker: AppActionNavigationTracker,
     private val telemetry: AppTelemetry,
 ) {
@@ -148,12 +149,15 @@ class CafeteriaIntentRouter(
         scope: CoroutineScope,
     ) {
         when (data.host) {
-            AppActionConstants.Host.CHECKOUT -> handleCheckoutIntent(data)
+            AppActionConstants.Host.CHECKOUT -> handleCheckoutIntent(data, scope)
             AppActionConstants.Host.ACTION -> handleActionIntent(intent, data, scope)
         }
     }
 
-    private fun handleCheckoutIntent(data: Uri) {
+    private fun handleCheckoutIntent(
+        data: Uri,
+        scope: CoroutineScope,
+    ) {
         val status =
             when (data.lastPathSegment) {
                 AppActionConstants.CheckoutStatus.SUCCESS -> PaymentStatus.SUCCESS
@@ -162,6 +166,11 @@ class CafeteriaIntentRouter(
                 else -> PaymentStatus.CANCELLED
             }
         paymentStatusTracker.updateStatus(status)
+        if (status == PaymentStatus.SUCCESS || status == PaymentStatus.PENDING) {
+            scope.launch {
+                deepLinkCheckoutHandler.completeIfNotHandledByCheckoutScreen(status)
+            }
+        }
     }
 
     private fun handleActionIntent(

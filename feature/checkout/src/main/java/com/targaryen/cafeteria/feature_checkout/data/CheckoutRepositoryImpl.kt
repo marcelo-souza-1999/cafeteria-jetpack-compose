@@ -64,7 +64,7 @@ class CheckoutRepositoryImpl(
         itemsSummary: String,
         totalPrice: Double,
         status: String,
-    ): Result<Unit> =
+    ): Result<String> =
         try {
             val orderData =
                 hashMapOf(
@@ -74,8 +74,34 @@ class CheckoutRepositoryImpl(
                     "status" to status,
                     "dateMillis" to System.currentTimeMillis(),
                 )
-            firestore.collection("orders").add(orderData).await()
-            Result.success(Unit)
+            val docRef = firestore.collection(COLLECTION_ORDERS).add(orderData).await()
+            Result.success(docRef.id)
+        } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+            Result.failure(e)
+        } catch (e: com.google.firebase.FirebaseException) {
+            Result.failure(e)
+        }
+
+    override suspend fun cancelPendingOrderIfExpired(
+        orderId: String,
+        reason: String,
+    ): Result<Boolean> =
+        try {
+            val docRef = firestore.collection(COLLECTION_ORDERS).document(orderId)
+            val snapshot = docRef.get().await()
+            val currentStatus = snapshot.getString("status")
+            if (snapshot.exists() && currentStatus == STATUS_PENDING) {
+                docRef
+                    .update(
+                        mapOf(
+                            "status" to STATUS_CANCELLED,
+                            "cancellationReason" to reason,
+                        ),
+                    ).await()
+                Result.success(true)
+            } else {
+                Result.success(false)
+            }
         } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
             Result.failure(e)
         } catch (e: com.google.firebase.FirebaseException) {
@@ -83,6 +109,9 @@ class CheckoutRepositoryImpl(
         }
 
     companion object {
+        private const val COLLECTION_ORDERS = "orders"
+        private const val STATUS_PENDING = "Pendente"
+        private const val STATUS_CANCELLED = "Cancelado"
         private const val ERROR_EMPTY_CART = "Carrinho vazio"
     }
 }

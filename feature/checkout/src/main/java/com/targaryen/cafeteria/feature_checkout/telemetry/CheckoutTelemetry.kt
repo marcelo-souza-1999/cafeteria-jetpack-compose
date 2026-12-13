@@ -3,6 +3,7 @@ package com.targaryen.cafeteria.feature_checkout.telemetry
 import com.targaryen.cafeteria.core_network.auth.UserSessionProvider
 import com.targaryen.cafeteria.core_network.tracker.PaymentStatus
 import com.targaryen.cafeteria.core_network.util.AppLogger
+import com.targaryen.cafeteria.feature_checkout.domain.PendingOrderExpirationScheduler
 import org.koin.core.annotation.Single
 
 /**
@@ -93,4 +94,5 @@ class AppLoggerCheckoutTelemetry(
 class CheckoutRuntimeDependencies(
     val userSessionProvider: UserSessionProvider,
     val telemetry: CheckoutTelemetry,
+    val pendingOrderExpirationScheduler: PendingOrderExpirationScheduler,
 )

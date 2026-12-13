@@ -113,9 +113,11 @@ class ProfileRepositoryImpl(
                             userDao.insertUser(localUser.copy(photoUrl = photoUrl))
                         }
                         trySend(Resource.Success(Unit))
+                        close()
                     }
                 }.addOnFailureListener { exception ->
                     trySend(Resource.Error(ProfileError.Unknown(exception.message)))
+                    close()
                 }
 
             awaitClose { }
@@ -181,10 +183,15 @@ class ProfileRepositoryImpl(
                                     userDao.insertUser(localUser.copy(name = name))
                                 }
                                 trySend(Resource.Success(Unit))
+                                close()
                             }
-                        }.addOnFailureListener { trySend(Resource.Error(ProfileError.Unknown(it.message))) }
+                        }.addOnFailureListener { exception ->
+                            trySend(Resource.Error(ProfileError.Unknown(exception.message)))
+                            close()
+                        }
                 } else {
                     trySend(Resource.Error(ProfileError.Unknown(task.exception?.message)))
+                    close()
                 }
             }
             awaitClose { }
@@ -210,6 +217,7 @@ class ProfileRepositoryImpl(
                         trySend(Resource.Error(ProfileError.Unknown(ex?.message)))
                     }
                 }
+                close()
             }
             awaitClose { }
         }
@@ -242,6 +250,7 @@ class ProfileRepositoryImpl(
                                         val totalPrice = doc.getDouble("totalPrice") ?: 0.0
                                         val itemsSummary = doc.getString("itemsSummary") ?: ""
                                         val status = doc.getString("status") ?: "Aprovado"
+                                        val cancellationReason = doc.getString("cancellationReason")
 
                                         PurchaseHistoryItem(
                                             id = id,
@@ -249,6 +258,7 @@ class ProfileRepositoryImpl(
                                             totalPrice = totalPrice,
                                             itemsSummary = itemsSummary,
                                             status = status,
+                                            cancellationReason = cancellationReason,
                                         )
                                     }.sortedByDescending { order -> order.dateMillis }
                             trySend(Resource.Success(orders))
@@ -281,9 +291,11 @@ class ProfileRepositoryImpl(
                         } else {
                             trySend(Resource.Error(ProfileError.Unknown(updateTask.exception?.message)))
                         }
+                        close()
                     }
                 } else {
                     trySend(Resource.Error(ProfileError.InvalidPassword))
+                    close()
                 }
             }
             awaitClose { }
@@ -304,7 +316,9 @@ class ProfileRepositoryImpl(
                     if (task.isSuccessful) {
                         CoroutineScope(Dispatchers.IO).launch {
                             userDao.deleteUserByUid(uid)
+                            firebaseAuth.signOut()
                             trySend(Resource.Success(Unit))
+                            close()
                         }
                     } else {
                         val ex = task.exception
@@ -313,6 +327,7 @@ class ProfileRepositoryImpl(
                         } else {
                             trySend(Resource.Error(ProfileError.Unknown(ex?.message)))
                         }
+                        close()
                     }
                 }
             }

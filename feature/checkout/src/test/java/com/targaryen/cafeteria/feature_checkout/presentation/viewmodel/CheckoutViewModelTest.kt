@@ -64,7 +64,7 @@ class CheckoutViewModelTest {
     fun setup() {
         every { userSessionProvider.getCurrentUserId() } returns "test_uid"
         every { userSessionProvider.isAuthenticated() } returns true
-        runtimeDependencies = CheckoutRuntimeDependencies(userSessionProvider, checkoutTelemetry)
+        runtimeDependencies = CheckoutRuntimeDependencies(userSessionProvider, checkoutTelemetry, mockk(relaxed = true))
 
         every { catalogRepository.getProducts() } returns flowOf(mockCartProducts)
         every { paymentStatusTracker.paymentStatus } returns paymentStatusFlow
@@ -176,7 +176,7 @@ class CheckoutViewModelTest {
     fun paymentStatus_whenSuccess_savesOrderAndClearsCart() =
         runTest {
             coEvery { checkoutRepository.saveOrder("test_uid", "2x Espresso", 10.0, "Aprovado") } returns
-                Result.success(Unit)
+                Result.success("order_1")
             coEvery { catalogRepository.clearCart() } returns Unit
 
             val viewModel = createViewModel()
