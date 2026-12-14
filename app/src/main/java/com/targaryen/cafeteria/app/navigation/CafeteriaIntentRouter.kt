@@ -166,7 +166,11 @@ class CafeteriaIntentRouter(
                 else -> PaymentStatus.CANCELLED
             }
         paymentStatusTracker.updateStatus(status)
-        if (status == PaymentStatus.SUCCESS || status == PaymentStatus.PENDING) {
+        val shouldCompleteViaDeepLink =
+            (status == PaymentStatus.SUCCESS || status == PaymentStatus.PENDING) &&
+                !paymentStatusTracker.hasActiveCollector() &&
+                paymentStatusTracker.tryClaimCompletion()
+        if (shouldCompleteViaDeepLink) {
             scope.launch {
                 deepLinkCheckoutHandler.completeIfNotHandledByCheckoutScreen(status)
             }

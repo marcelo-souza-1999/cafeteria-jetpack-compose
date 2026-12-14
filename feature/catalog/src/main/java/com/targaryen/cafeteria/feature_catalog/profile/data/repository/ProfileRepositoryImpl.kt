@@ -15,7 +15,6 @@ import com.targaryen.cafeteria.coredatabase.model.UserEntity
 import com.targaryen.cafeteria.feature_catalog.profile.domain.model.PurchaseHistoryItem
 import com.targaryen.cafeteria.feature_catalog.profile.domain.repository.ProfileError
 import com.targaryen.cafeteria.feature_catalog.profile.domain.repository.ProfileRepository
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -49,7 +48,7 @@ class ProfileRepositoryImpl(
                     .document(currentUser.uid)
                     .addSnapshotListener { snapshot, error ->
                         if (error != null) {
-                            CoroutineScope(Dispatchers.IO).launch {
+                            launch(Dispatchers.IO) {
                                 val localUser = userDao.getUserByUid(currentUser.uid).firstOrNull()
                                 if (localUser != null) {
                                     trySend(Resource.Success(localUser))
@@ -74,12 +73,12 @@ class ProfileRepositoryImpl(
                                     photoUrl = photoUrl,
                                 )
 
-                            CoroutineScope(Dispatchers.IO).launch {
+                            launch(Dispatchers.IO) {
                                 userDao.insertUser(entity)
                                 trySend(Resource.Success(entity))
                             }
                         } else {
-                            CoroutineScope(Dispatchers.IO).launch {
+                            launch(Dispatchers.IO) {
                                 val localUser = userDao.getUserByUid(currentUser.uid).firstOrNull()
                                 if (localUser != null) {
                                     trySend(Resource.Success(localUser))
@@ -107,7 +106,7 @@ class ProfileRepositoryImpl(
                 .document(currentUser.uid)
                 .update("photoUrl", photoUrl)
                 .addOnSuccessListener {
-                    CoroutineScope(Dispatchers.IO).launch {
+                    launch(Dispatchers.IO) {
                         val localUser = userDao.getUserByUid(currentUser.uid).firstOrNull()
                         if (localUser != null) {
                             userDao.insertUser(localUser.copy(photoUrl = photoUrl))
@@ -177,7 +176,7 @@ class ProfileRepositoryImpl(
                         .document(currentUser.uid)
                         .update("name", name)
                         .addOnSuccessListener {
-                            CoroutineScope(Dispatchers.IO).launch {
+                            launch(Dispatchers.IO) {
                                 val localUser = userDao.getUserByUid(currentUser.uid).firstOrNull()
                                 if (localUser != null) {
                                     userDao.insertUser(localUser.copy(name = name))
@@ -314,7 +313,7 @@ class ProfileRepositoryImpl(
             firestore.collection("users").document(uid).delete().addOnCompleteListener {
                 currentUser.delete().addOnCompleteListener { task ->
                     if (task.isSuccessful) {
-                        CoroutineScope(Dispatchers.IO).launch {
+                        launch(Dispatchers.IO) {
                             userDao.deleteUserByUid(uid)
                             firebaseAuth.signOut()
                             trySend(Resource.Success(Unit))

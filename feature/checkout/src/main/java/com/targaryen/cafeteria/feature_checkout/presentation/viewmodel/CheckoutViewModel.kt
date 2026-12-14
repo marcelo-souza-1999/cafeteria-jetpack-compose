@@ -66,6 +66,7 @@ class CheckoutViewModel(
                 runtimeDependencies.telemetry.trackPaymentResult(status)
                 when (status) {
                     PaymentStatus.SUCCESS, PaymentStatus.PENDING -> {
+                        if (!paymentStatusTracker.tryClaimCompletion()) return@collectLatest
                         isPaymentCompleted = true
                         addressProvider.clearAddress()
 

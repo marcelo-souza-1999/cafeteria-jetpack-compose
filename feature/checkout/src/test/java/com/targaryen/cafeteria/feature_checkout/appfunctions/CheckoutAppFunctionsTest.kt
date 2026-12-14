@@ -263,6 +263,34 @@ class CheckoutAppFunctionsTest {
             assertTrue(confirmed.message.contains("carrinho foi alterado"))
         }
 
+    @Test
+    fun prepareCheckoutPayment_whenCalledTwiceForSameUser_evictsPreviousToken() =
+        runTest {
+            stubAuthenticatedCheckoutFlow()
+
+            val firstPrepared =
+                checkoutAppFunctions.prepareCheckoutPayment(
+                    PrepareCheckoutPaymentRequest(paymentMethod = "PIX"),
+                )
+            val secondPrepared =
+                checkoutAppFunctions.prepareCheckoutPayment(
+                    PrepareCheckoutPaymentRequest(paymentMethod = "PIX"),
+                )
+
+            val firstAttempt =
+                checkoutAppFunctions.confirmCheckoutPayment(
+                    ConfirmCheckoutPaymentRequest(confirmationToken = firstPrepared.confirmationToken),
+                )
+            assertFalse(firstAttempt.success)
+            assertTrue(firstAttempt.message.contains("Token de confirmação inválido"))
+
+            val secondAttempt =
+                checkoutAppFunctions.confirmCheckoutPayment(
+                    ConfirmCheckoutPaymentRequest(confirmationToken = secondPrepared.confirmationToken),
+                )
+            assertTrue(secondAttempt.success)
+        }
+
     private fun stubAuthenticatedCheckoutFlow() {
         every { firebaseAuth.currentUser } returns mockUser
         every { mockUser.uid } returns "user_123"

@@ -8,7 +8,6 @@ import com.targaryen.cafeteria.coredatabase.address.AddressProvider
 import com.targaryen.cafeteria.feature_catalog.catalog.domain.repository.CatalogRepository
 import com.targaryen.cafeteria.feature_checkout.domain.CheckoutRepository
 import com.targaryen.cafeteria.feature_checkout.domain.PendingOrderExpirationScheduler
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.koin.core.annotation.Single
 
@@ -22,7 +21,6 @@ class DeepLinkCheckoutHandler(
     private val pendingOrderExpirationScheduler: PendingOrderExpirationScheduler,
 ) {
     suspend fun completeIfNotHandledByCheckoutScreen(status: PaymentStatus) {
-        delay(CHECKOUT_SCREEN_HANDOFF_DELAY_MS)
         val cartItems = catalogRepository.getProducts().first().filter { product -> product.quantityInCart > 0 }
         if (cartItems.isEmpty()) return
 
@@ -50,9 +48,5 @@ class DeepLinkCheckoutHandler(
         catalogRepository.clearCart()
         appActionNavigationTracker.requestOpenLatestOrder()
         appActionNavigationTracker.navigateToTab(TargaryenTab.PROFILE)
-    }
-
-    companion object {
-        private const val CHECKOUT_SCREEN_HANDOFF_DELAY_MS = 300L
     }
 }

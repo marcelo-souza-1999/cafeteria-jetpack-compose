@@ -68,6 +68,7 @@ class CheckoutViewModelTest {
 
         every { catalogRepository.getProducts() } returns flowOf(mockCartProducts)
         every { paymentStatusTracker.paymentStatus } returns paymentStatusFlow
+        every { paymentStatusTracker.tryClaimCompletion() } returns true
         every { addressProvider.getAddress() } returns DeliveryAddress()
         justRun { addressProvider.clearAddress() }
 
@@ -260,5 +261,17 @@ class CheckoutViewModelTest {
             verify(exactly = 1) {
                 checkoutTelemetry.trackNonFatalError("payment_preference", error)
             }
+        }
+
+    @Test
+    fun paymentStatus_whenCompletionAlreadyClaimed_doesNotSaveDuplicateOrder() =
+        runTest {
+            every { paymentStatusTracker.tryClaimCompletion() } returns false
+            createViewModel()
+
+            paymentStatusFlow.emit(PaymentStatus.SUCCESS)
+
+            coVerify(exactly = 0) { checkoutRepository.saveOrder(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { catalogRepository.clearCart() }
         }
 }

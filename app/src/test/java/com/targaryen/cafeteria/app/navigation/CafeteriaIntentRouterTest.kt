@@ -21,6 +21,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -46,7 +47,7 @@ class CafeteriaIntentRouterTest {
 
     @Before
     fun setup() {
-        paymentStatusTracker = mockk(relaxed = true)
+        paymentStatusTracker = PaymentStatusTracker()
         catalogRepository = mockk(relaxed = true)
         checkoutRepository = mockk(relaxed = true)
         addressProvider = mockk(relaxed = true)
@@ -137,6 +138,24 @@ class CafeteriaIntentRouterTest {
             }
             verify(exactly = 1) { pendingOrderExpirationScheduler.scheduleExpiration("order_pending_9") }
             coVerify(exactly = 1) { catalogRepository.clearCart() }
+        }
+
+    @Test
+    fun `routeIntent with checkout success skips deep link handler when checkout screen collector is active`() =
+        runTest {
+            val collectorJob = launch { paymentStatusTracker.paymentStatus.collect { } }
+            advanceUntilIdle()
+            val intent =
+                Intent(Intent.ACTION_VIEW).apply {
+                    data = Uri.parse("cafeteria://checkout/success")
+                }
+
+            router.routeIntent(intent, this)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { checkoutRepository.saveOrder(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { catalogRepository.clearCart() }
+            collectorJob.cancel()
         }
 
     @Test

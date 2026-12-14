@@ -309,13 +309,16 @@ class CheckoutAppFunctions(
         val token = UUID.randomUUID().toString()
         val addressSummary = "${address.street}, ${address.number} - ${address.city}/${address.state}"
 
+        val nowMillis = System.currentTimeMillis()
+        pruneConfirmations(userId = userId, nowMillis = nowMillis)
+
         pendingConfirmations[token] =
             PendingCheckoutConfirmation(
                 userId = userId,
                 itemsSummary = itemsSummary,
                 totalPrice = totalPrice,
                 paymentMethod = paymentMethod,
-                expiresAtMillis = System.currentTimeMillis() + CONFIRMATION_TTL_MILLIS,
+                expiresAtMillis = nowMillis + CONFIRMATION_TTL_MILLIS,
             )
 
         return PrepareCheckoutPaymentResponse(
@@ -394,6 +397,15 @@ class CheckoutAppFunctions(
                 confirmFailure("Falha ao criar pagamento no Mercado Pago: ${error.message}")
             },
         )
+
+    private fun pruneConfirmations(
+        userId: String,
+        nowMillis: Long,
+    ) {
+        pendingConfirmations.entries.removeIf { entry ->
+            entry.value.userId == userId || nowMillis > entry.value.expiresAtMillis
+        }
+    }
 
     private suspend fun getActiveCartItems(): List<Product> =
         catalogRepository.getProducts().first().filter { product -> product.quantityInCart > 0 }
