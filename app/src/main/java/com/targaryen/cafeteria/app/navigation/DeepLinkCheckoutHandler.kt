@@ -11,6 +11,12 @@ import com.targaryen.cafeteria.feature_checkout.domain.PendingOrderExpirationSch
 import kotlinx.coroutines.flow.first
 import org.koin.core.annotation.Single
 
+data class DeepLinkCheckoutOutcome(
+    val status: PaymentStatus,
+    val totalPrice: Double,
+    val itemCount: Int,
+)
+
 @Single
 class DeepLinkCheckoutHandler(
     private val catalogRepository: CatalogRepository,
@@ -20,17 +26,17 @@ class DeepLinkCheckoutHandler(
     private val appActionNavigationTracker: AppActionNavigationTracker,
     private val pendingOrderExpirationScheduler: PendingOrderExpirationScheduler,
 ) {
-    suspend fun completeIfNotHandledByCheckoutScreen(status: PaymentStatus) {
+    suspend fun completeIfNotHandledByCheckoutScreen(status: PaymentStatus): DeepLinkCheckoutOutcome? {
         val cartItems = catalogRepository.getProducts().first().filter { product -> product.quantityInCart > 0 }
-        if (cartItems.isEmpty()) return
+        if (cartItems.isEmpty()) return null
 
+        val totalPrice = cartItems.sumOf { product -> product.price * product.quantityInCart }
         val userId = userSessionProvider.getCurrentUserId()
         if (userId != null) {
             val itemsSummary =
                 cartItems.joinToString { product ->
                     "${product.quantityInCart}x ${product.name}"
                 }
-            val totalPrice = cartItems.sumOf { product -> product.price * product.quantityInCart }
             val orderStatus = if (status == PaymentStatus.SUCCESS) "Aprovado" else "Pendente"
             checkoutRepository
                 .saveOrder(
@@ -48,5 +54,10 @@ class DeepLinkCheckoutHandler(
         catalogRepository.clearCart()
         appActionNavigationTracker.requestOpenLatestOrder()
         appActionNavigationTracker.navigateToTab(TargaryenTab.PROFILE)
+        return DeepLinkCheckoutOutcome(
+            status = status,
+            totalPrice = totalPrice,
+            itemCount = cartItems.size,
+        )
     }
 }

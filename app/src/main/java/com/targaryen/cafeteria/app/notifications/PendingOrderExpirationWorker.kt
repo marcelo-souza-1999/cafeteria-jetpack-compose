@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.targaryen.cafeteria.app.R
+import com.targaryen.cafeteria.core_network.telemetry.AppTelemetry
 import com.targaryen.cafeteria.feature_checkout.domain.CheckoutRepository
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -15,12 +16,14 @@ class PendingOrderExpirationWorker(
     KoinComponent {
     private val checkoutRepository: CheckoutRepository by inject()
     private val orderNotificationHelper: OrderNotificationHelper by inject()
+    private val telemetry: AppTelemetry by inject()
 
-    override suspend fun doWork(): Result = executeExpiration(checkoutRepository, orderNotificationHelper)
+    override suspend fun doWork(): Result = executeExpiration(checkoutRepository, orderNotificationHelper, telemetry)
 
     internal suspend fun executeExpiration(
         repository: CheckoutRepository,
         notificationHelper: OrderNotificationHelper,
+        appTelemetry: AppTelemetry? = null,
     ): Result {
         val orderId = inputData.getString(KEY_ORDER_ID).orEmpty()
         if (orderId.isBlank()) return Result.failure()
@@ -31,15 +34,24 @@ class PendingOrderExpirationWorker(
         return result.fold(
             onSuccess = { wasCancelled ->
                 if (wasCancelled) {
-                    notificationHelper.showOrderCancelledNotification(orderId)
+                    val notified = notificationHelper.showOrderCancelledNotification(orderId)
+                    appTelemetry?.trackEvent(
+                        name = EVENT_ORDER_AUTO_EXPIRED,
+                        params = mapOf("notified" to notified),
+                    )
                 }
                 Result.success()
             },
-            onFailure = { Result.retry() },
+            onFailure = { error ->
+                appTelemetry?.trackNonFatalError(STAGE_ORDER_EXPIRATION, error)
+                Result.retry()
+            },
         )
     }
 
     companion object {
         const val KEY_ORDER_ID = "order_id"
+        private const val EVENT_ORDER_AUTO_EXPIRED = "order_auto_expired"
+        private const val STAGE_ORDER_EXPIRATION = "order_expiration_worker"
     }
 }

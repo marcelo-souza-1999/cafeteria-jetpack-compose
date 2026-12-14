@@ -95,7 +95,10 @@ class ChatViewModel(
                 }
             }
 
-            is ChatIntent.SelectSession -> selectSession(intent.sessionId)
+            is ChatIntent.SelectSession -> {
+                telemetry.trackEvent("chat_session_selected")
+                selectSession(intent.sessionId)
+            }
             is ChatIntent.ToggleHistory -> {
                 uiState.update { state -> state.copy(showHistory = intent.show) }
             }
@@ -143,6 +146,7 @@ class ChatViewModel(
             }
 
             val history = uiState.value.messages
+            val requestStartedAtMillis = System.currentTimeMillis()
             sendChatMessageUseCase(text, history)
                 .catch { exception ->
                     val isQuotaExceeded =
@@ -165,17 +169,34 @@ class ChatViewModel(
                         )
                     }
                 }.collect { reply ->
-                    if (reply == ChatPromptConstants.ACTION_NAVIGATE_TO_CHECKOUT) {
-                        telemetry.trackEvent("chat_ai_checkout_redirect")
-                        val friendlyReply = ChatPromptConstants.REPLY_CHECKOUT_REDIRECT
-                        getChatMessagesUseCase.saveMessage(sessionId, friendlyReply, ChatPromptConstants.SENDER_AI)
-                        _navigationEvents.send(ChatNavigationEvent.NavigateToCheckout)
-                    } else {
-                        getChatMessagesUseCase.saveMessage(sessionId, reply, ChatPromptConstants.SENDER_AI)
-                    }
-                    uiState.update { state -> state.copy(isLoading = false) }
+                    handleAiReply(sessionId, reply, requestStartedAtMillis)
                 }
         }
+    }
+
+    private suspend fun handleAiReply(
+        sessionId: String,
+        reply: String,
+        requestStartedAtMillis: Long,
+    ) {
+        val triggeredCheckout = reply == ChatPromptConstants.ACTION_NAVIGATE_TO_CHECKOUT
+        val latencyMs = (System.currentTimeMillis() - requestStartedAtMillis).coerceAtLeast(0L)
+        telemetry.trackEvent(
+            name = "chat_ai_response_completed",
+            params = mapOf("latency_ms" to latencyMs, "triggered_checkout" to triggeredCheckout),
+        )
+        if (triggeredCheckout) {
+            telemetry.trackEvent("chat_ai_checkout_redirect")
+            getChatMessagesUseCase.saveMessage(
+                sessionId,
+                ChatPromptConstants.REPLY_CHECKOUT_REDIRECT,
+                ChatPromptConstants.SENDER_AI,
+            )
+            _navigationEvents.send(ChatNavigationEvent.NavigateToCheckout)
+        } else {
+            getChatMessagesUseCase.saveMessage(sessionId, reply, ChatPromptConstants.SENDER_AI)
+        }
+        uiState.update { state -> state.copy(isLoading = false) }
     }
 
     private fun deleteSession(sessionId: String) {

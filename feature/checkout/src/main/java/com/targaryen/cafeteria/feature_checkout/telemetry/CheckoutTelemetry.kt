@@ -23,6 +23,12 @@ interface CheckoutTelemetry {
 
     fun trackPaymentResult(status: PaymentStatus)
 
+    fun trackPurchase(
+        totalPrice: Double,
+        itemCount: Int,
+        channel: String,
+    )
+
     fun trackProcessDeathRestored()
 
     fun trackNonFatalError(
@@ -61,6 +67,17 @@ class AppLoggerCheckoutTelemetry(
         appLogger.i(
             TAG_TELEMETRY,
             "event=checkout_payment_result status=${status.name}",
+        )
+    }
+
+    override fun trackPurchase(
+        totalPrice: Double,
+        itemCount: Int,
+        channel: String,
+    ) {
+        appLogger.i(
+            TAG_TELEMETRY,
+            "event=purchase value=$totalPrice items=$itemCount channel=$channel",
         )
     }
 

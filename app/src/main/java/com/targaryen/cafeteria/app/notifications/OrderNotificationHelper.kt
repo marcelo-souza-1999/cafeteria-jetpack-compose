@@ -20,7 +20,7 @@ import org.koin.core.annotation.Single
 class OrderNotificationHelper(
     private val context: Context,
 ) {
-    fun showOrderCancelledNotification(orderId: String) {
+    fun showOrderCancelledNotification(orderId: String): Boolean {
         ensureChannel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted =
@@ -28,12 +28,13 @@ class OrderNotificationHelper(
                     context,
                     Manifest.permission.POST_NOTIFICATIONS,
                 ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
+            if (!granted) return false
         }
 
         val tapIntent =
             Intent(Intent.ACTION_VIEW, Uri.parse(DEEP_LINK_ORDER_STATUS)).apply {
                 setPackage(context.packageName)
+                putExtra(EXTRA_ENTRY_SOURCE, ENTRY_SOURCE_ORDER_EXPIRED_NOTIFICATION)
                 flags =
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -65,6 +66,7 @@ class OrderNotificationHelper(
                 .build()
 
         NotificationManagerCompat.from(context).notify(orderId.hashCode(), notification)
+        return true
     }
 
     private fun ensureChannel() {
@@ -84,6 +86,8 @@ class OrderNotificationHelper(
     }
 
     companion object {
+        const val EXTRA_ENTRY_SOURCE = "extra_entry_source"
+        const val ENTRY_SOURCE_ORDER_EXPIRED_NOTIFICATION = "notification_order_expired"
         private const val CHANNEL_ID = "targaryen_orders_channel"
         private const val DEEP_LINK_ORDER_STATUS = "cafeteria://action/status"
     }

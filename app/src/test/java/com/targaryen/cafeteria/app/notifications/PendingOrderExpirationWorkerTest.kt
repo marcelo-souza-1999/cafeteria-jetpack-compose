@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.targaryen.cafeteria.core_network.telemetry.AppTelemetry
 import com.targaryen.cafeteria.feature_checkout.domain.CheckoutRepository
 import io.mockk.coEvery
 import io.mockk.every
@@ -50,12 +51,15 @@ class PendingOrderExpirationWorkerTest {
             coEvery {
                 checkoutRepository.cancelPendingOrderIfExpired("order_42", any())
             } returns Result.success(true)
+            every { orderNotificationHelper.showOrderCancelledNotification("order_42") } returns true
+            val appTelemetry = mockk<AppTelemetry>(relaxed = true)
             val worker = createWorker(orderId = "order_42")
 
-            val result = worker.executeExpiration(checkoutRepository, orderNotificationHelper)
+            val result = worker.executeExpiration(checkoutRepository, orderNotificationHelper, appTelemetry)
 
             assertEquals(ListenableWorker.Result.success(), result)
             verify(exactly = 1) { orderNotificationHelper.showOrderCancelledNotification("order_42") }
+            verify(exactly = 1) { appTelemetry.trackEvent("order_auto_expired", mapOf("notified" to true)) }
         }
 
     @Test

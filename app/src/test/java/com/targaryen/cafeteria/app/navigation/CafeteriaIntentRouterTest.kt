@@ -104,6 +104,23 @@ class CafeteriaIntentRouterTest {
             }
             coVerify(exactly = 1) { catalogRepository.clearCart() }
             verify(exactly = 1) { addressProvider.clearAddress() }
+            verify(exactly = 1) {
+                telemetry.trackEvent(
+                    "app_entry_point",
+                    mapOf("source" to "deep_link_checkout", "is_cold_start" to true),
+                )
+            }
+            verify(exactly = 1) {
+                telemetry.trackEvent(
+                    "purchase",
+                    mapOf(
+                        "value" to 20.0,
+                        "currency" to "BRL",
+                        "item_count" to 1,
+                        "channel" to "voice_deeplink",
+                    ),
+                )
+            }
             assertEquals(TargaryenTab.PROFILE, navigationTracker.navigationEvents.first())
         }
 

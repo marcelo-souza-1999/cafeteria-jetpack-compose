@@ -96,6 +96,8 @@ fun CafeteriaNavDisplay() {
                             onMenuClick = {},
                             onLogoutClick = {
                                 scope.launch {
+                                    telemetry.trackEvent("logout")
+                                    telemetry.setCustomKey("is_authenticated", false)
                                     authRepository.logout()
                                     backStack.clear()
                                     backStack.add(LoginRoute)
