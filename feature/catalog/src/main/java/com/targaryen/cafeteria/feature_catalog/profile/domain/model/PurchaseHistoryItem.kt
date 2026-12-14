@@ -6,4 +6,5 @@ data class PurchaseHistoryItem(
     val totalPrice: Double,
     val itemsSummary: String,
     val status: String,
+    val cancellationReason: String? = null,
 )

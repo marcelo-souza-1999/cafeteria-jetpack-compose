@@ -16,4 +16,11 @@
     <string name="shortcut_menu_long_label">Explorar todos os cafés e elixires do cardápio</string>
     <string name="shortcut_favorites_short_label">Meus Favoritos</string>
     <string name="shortcut_favorites_long_label">Ver seus banquetes e elixires favoritos</string>
+
+    <!-- Order Expiration Notifications -->
+    <string name="notification_channel_orders_name">Pedidos da Cafeteria</string>
+    <string name="notification_channel_orders_desc">Alertas sobre expiração e cancelamento de pedidos pendentes.</string>
+    <string name="notification_order_cancelled_title">Pedido cancelado automaticamente</string>
+    <string name="notification_order_cancelled_body">Seu pedido pendente expirou após 5 minutos sem confirmação de pagamento e foi desfeito.</string>
+    <string name="order_pending_expired_reason">Pedido cancelado automaticamente: pagamento pendente expirou após 5 minutos sem confirmação.</string>
 </resources>

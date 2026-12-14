@@ -20,5 +20,10 @@ interface CheckoutRepository {
         itemsSummary: String,
         totalPrice: Double,
         status: String,
-    ): Result<Unit>
+    ): Result<String>
+
+    suspend fun cancelPendingOrderIfExpired(
+        orderId: String,
+        reason: String,
+    ): Result<Boolean>
 }
