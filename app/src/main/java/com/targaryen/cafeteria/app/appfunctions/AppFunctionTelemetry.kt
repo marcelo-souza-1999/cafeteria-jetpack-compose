@@ -8,6 +8,7 @@ internal suspend inline fun <T> AppTelemetry.traceAppFunction(
     block: () -> T,
 ): T =
     try {
+        setCustomKey("last_entry_source", "app_function_headless")
         val result = block()
         trackEvent(
             name = "app_function_invoked",

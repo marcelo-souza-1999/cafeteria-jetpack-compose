@@ -64,10 +64,11 @@ class CheckoutViewModelTest {
     fun setup() {
         every { userSessionProvider.getCurrentUserId() } returns "test_uid"
         every { userSessionProvider.isAuthenticated() } returns true
-        runtimeDependencies = CheckoutRuntimeDependencies(userSessionProvider, checkoutTelemetry)
+        runtimeDependencies = CheckoutRuntimeDependencies(userSessionProvider, checkoutTelemetry, mockk(relaxed = true))
 
         every { catalogRepository.getProducts() } returns flowOf(mockCartProducts)
         every { paymentStatusTracker.paymentStatus } returns paymentStatusFlow
+        every { paymentStatusTracker.tryClaimCompletion() } returns true
         every { addressProvider.getAddress() } returns DeliveryAddress()
         justRun { addressProvider.clearAddress() }
 
@@ -176,7 +177,7 @@ class CheckoutViewModelTest {
     fun paymentStatus_whenSuccess_savesOrderAndClearsCart() =
         runTest {
             coEvery { checkoutRepository.saveOrder("test_uid", "2x Espresso", 10.0, "Aprovado") } returns
-                Result.success(Unit)
+                Result.success("order_1")
             coEvery { catalogRepository.clearCart() } returns Unit
 
             val viewModel = createViewModel()
@@ -260,5 +261,17 @@ class CheckoutViewModelTest {
             verify(exactly = 1) {
                 checkoutTelemetry.trackNonFatalError("payment_preference", error)
             }
+        }
+
+    @Test
+    fun paymentStatus_whenCompletionAlreadyClaimed_doesNotSaveDuplicateOrder() =
+        runTest {
+            every { paymentStatusTracker.tryClaimCompletion() } returns false
+            createViewModel()
+
+            paymentStatusFlow.emit(PaymentStatus.SUCCESS)
+
+            coVerify(exactly = 0) { checkoutRepository.saveOrder(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { catalogRepository.clearCart() }
         }
 }

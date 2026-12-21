@@ -15,7 +15,6 @@ import com.targaryen.cafeteria.coredatabase.model.UserEntity
 import com.targaryen.cafeteria.feature_catalog.profile.domain.model.PurchaseHistoryItem
 import com.targaryen.cafeteria.feature_catalog.profile.domain.repository.ProfileError
 import com.targaryen.cafeteria.feature_catalog.profile.domain.repository.ProfileRepository
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -49,7 +48,7 @@ class ProfileRepositoryImpl(
                     .document(currentUser.uid)
                     .addSnapshotListener { snapshot, error ->
                         if (error != null) {
-                            CoroutineScope(Dispatchers.IO).launch {
+                            launch(Dispatchers.IO) {
                                 val localUser = userDao.getUserByUid(currentUser.uid).firstOrNull()
                                 if (localUser != null) {
                                     trySend(Resource.Success(localUser))
@@ -74,12 +73,12 @@ class ProfileRepositoryImpl(
                                     photoUrl = photoUrl,
                                 )
 
-                            CoroutineScope(Dispatchers.IO).launch {
+                            launch(Dispatchers.IO) {
                                 userDao.insertUser(entity)
                                 trySend(Resource.Success(entity))
                             }
                         } else {
-                            CoroutineScope(Dispatchers.IO).launch {
+                            launch(Dispatchers.IO) {
                                 val localUser = userDao.getUserByUid(currentUser.uid).firstOrNull()
                                 if (localUser != null) {
                                     trySend(Resource.Success(localUser))
@@ -107,15 +106,17 @@ class ProfileRepositoryImpl(
                 .document(currentUser.uid)
                 .update("photoUrl", photoUrl)
                 .addOnSuccessListener {
-                    CoroutineScope(Dispatchers.IO).launch {
+                    launch(Dispatchers.IO) {
                         val localUser = userDao.getUserByUid(currentUser.uid).firstOrNull()
                         if (localUser != null) {
                             userDao.insertUser(localUser.copy(photoUrl = photoUrl))
                         }
                         trySend(Resource.Success(Unit))
+                        close()
                     }
                 }.addOnFailureListener { exception ->
                     trySend(Resource.Error(ProfileError.Unknown(exception.message)))
+                    close()
                 }
 
             awaitClose { }
@@ -175,16 +176,21 @@ class ProfileRepositoryImpl(
                         .document(currentUser.uid)
                         .update("name", name)
                         .addOnSuccessListener {
-                            CoroutineScope(Dispatchers.IO).launch {
+                            launch(Dispatchers.IO) {
                                 val localUser = userDao.getUserByUid(currentUser.uid).firstOrNull()
                                 if (localUser != null) {
                                     userDao.insertUser(localUser.copy(name = name))
                                 }
                                 trySend(Resource.Success(Unit))
+                                close()
                             }
-                        }.addOnFailureListener { trySend(Resource.Error(ProfileError.Unknown(it.message))) }
+                        }.addOnFailureListener { exception ->
+                            trySend(Resource.Error(ProfileError.Unknown(exception.message)))
+                            close()
+                        }
                 } else {
                     trySend(Resource.Error(ProfileError.Unknown(task.exception?.message)))
+                    close()
                 }
             }
             awaitClose { }
@@ -210,6 +216,7 @@ class ProfileRepositoryImpl(
                         trySend(Resource.Error(ProfileError.Unknown(ex?.message)))
                     }
                 }
+                close()
             }
             awaitClose { }
         }
@@ -242,6 +249,7 @@ class ProfileRepositoryImpl(
                                         val totalPrice = doc.getDouble("totalPrice") ?: 0.0
                                         val itemsSummary = doc.getString("itemsSummary") ?: ""
                                         val status = doc.getString("status") ?: "Aprovado"
+                                        val cancellationReason = doc.getString("cancellationReason")
 
                                         PurchaseHistoryItem(
                                             id = id,
@@ -249,6 +257,7 @@ class ProfileRepositoryImpl(
                                             totalPrice = totalPrice,
                                             itemsSummary = itemsSummary,
                                             status = status,
+                                            cancellationReason = cancellationReason,
                                         )
                                     }.sortedByDescending { order -> order.dateMillis }
                             trySend(Resource.Success(orders))
@@ -281,9 +290,11 @@ class ProfileRepositoryImpl(
                         } else {
                             trySend(Resource.Error(ProfileError.Unknown(updateTask.exception?.message)))
                         }
+                        close()
                     }
                 } else {
                     trySend(Resource.Error(ProfileError.InvalidPassword))
+                    close()
                 }
             }
             awaitClose { }
@@ -302,9 +313,11 @@ class ProfileRepositoryImpl(
             firestore.collection("users").document(uid).delete().addOnCompleteListener {
                 currentUser.delete().addOnCompleteListener { task ->
                     if (task.isSuccessful) {
-                        CoroutineScope(Dispatchers.IO).launch {
+                        launch(Dispatchers.IO) {
                             userDao.deleteUserByUid(uid)
+                            firebaseAuth.signOut()
                             trySend(Resource.Success(Unit))
+                            close()
                         }
                     } else {
                         val ex = task.exception
@@ -313,6 +326,7 @@ class ProfileRepositoryImpl(
                         } else {
                             trySend(Resource.Error(ProfileError.Unknown(ex?.message)))
                         }
+                        close()
                     }
                 }
             }

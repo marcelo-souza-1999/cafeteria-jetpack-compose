@@ -3,6 +3,7 @@ package com.targaryen.cafeteria.app.navigation
 import android.app.SearchManager
 import android.content.Intent
 import android.net.Uri
+import com.targaryen.cafeteria.app.notifications.OrderNotificationHelper
 import com.targaryen.cafeteria.core_designsystem.model.TargaryenTab
 import com.targaryen.cafeteria.core_designsystem.tracker.AppActionNavigationTracker
 import com.targaryen.cafeteria.core_network.telemetry.AppTelemetry
@@ -61,18 +62,76 @@ private fun extractSearchQuery(
         ?: intent.getStringExtra(AppActionConstants.Extra.QUERY)
         ?: intent.getStringExtra(SearchManager.QUERY).orEmpty()
 
+private fun trackEntryPoint(
+    telemetry: AppTelemetry,
+    intent: Intent,
+    isColdStart: Boolean,
+) {
+    val source = resolveEntrySource(intent)
+    telemetry.setCustomKey("last_entry_source", source)
+    telemetry.trackEvent(
+        name = "app_entry_point",
+        params = mapOf("source" to source, "is_cold_start" to isColdStart),
+    )
+}
+
+private fun resolveEntrySource(intent: Intent): String {
+    val explicitSource = intent.getStringExtra(OrderNotificationHelper.EXTRA_ENTRY_SOURCE)
+    val hasVoiceExtra =
+        !intent.getStringExtra(AppActionConstants.Extra.ACTION).isNullOrBlank() ||
+            !intent.getStringExtra(AppActionConstants.Extra.FEATURE).isNullOrBlank() ||
+            !intent.getStringExtra(AppActionConstants.Extra.FEATURE_LEGACY).isNullOrBlank()
+    return when {
+        !explicitSource.isNullOrBlank() -> explicitSource
+        intent.data?.scheme == AppActionConstants.SCHEME &&
+            intent.data?.host == AppActionConstants.Host.CHECKOUT -> "deep_link_checkout"
+        intent.data?.scheme == AppActionConstants.SCHEME -> "voice_action"
+        intent.action == Intent.ACTION_SEARCH ||
+            intent.action == AppActionConstants.GMS_SEARCH_ACTION ||
+            hasVoiceExtra -> "voice_action"
+        intent.action == Intent.ACTION_MAIN -> "launcher"
+        else -> "deep_link_other"
+    }
+}
+
+private fun trackDeepLinkCheckoutOutcome(
+    telemetry: AppTelemetry,
+    outcome: DeepLinkCheckoutOutcome,
+) {
+    telemetry.trackEvent(
+        name = "checkout_payment_result",
+        params = mapOf("payment_status" to outcome.status.name, "channel" to "voice_deeplink"),
+    )
+    if (outcome.status == PaymentStatus.SUCCESS) {
+        telemetry.trackEvent(
+            name = "purchase",
+            params =
+                mapOf(
+                    "value" to outcome.totalPrice,
+                    "currency" to "BRL",
+                    "item_count" to outcome.itemCount,
+                    "channel" to "voice_deeplink",
+                ),
+        )
+    }
+}
+
 @Single
 class CafeteriaIntentRouter(
     private val paymentStatusTracker: PaymentStatusTracker,
     private val catalogRepository: CatalogRepository,
+    private val deepLinkCheckoutHandler: DeepLinkCheckoutHandler,
     private val appActionNavigationTracker: AppActionNavigationTracker,
     private val telemetry: AppTelemetry,
 ) {
     fun routeIntent(
         intent: Intent?,
         scope: CoroutineScope,
+        isColdStart: Boolean = true,
     ) {
         if (intent == null) return
+
+        trackEntryPoint(telemetry, intent, isColdStart)
 
         when {
             intent.action == Intent.ACTION_SEARCH || intent.action == AppActionConstants.GMS_SEARCH_ACTION -> {
@@ -148,12 +207,15 @@ class CafeteriaIntentRouter(
         scope: CoroutineScope,
     ) {
         when (data.host) {
-            AppActionConstants.Host.CHECKOUT -> handleCheckoutIntent(data)
+            AppActionConstants.Host.CHECKOUT -> handleCheckoutIntent(data, scope)
             AppActionConstants.Host.ACTION -> handleActionIntent(intent, data, scope)
         }
     }
 
-    private fun handleCheckoutIntent(data: Uri) {
+    private fun handleCheckoutIntent(
+        data: Uri,
+        scope: CoroutineScope,
+    ) {
         val status =
             when (data.lastPathSegment) {
                 AppActionConstants.CheckoutStatus.SUCCESS -> PaymentStatus.SUCCESS
@@ -162,6 +224,18 @@ class CafeteriaIntentRouter(
                 else -> PaymentStatus.CANCELLED
             }
         paymentStatusTracker.updateStatus(status)
+        val shouldCompleteViaDeepLink =
+            (status == PaymentStatus.SUCCESS || status == PaymentStatus.PENDING) &&
+                !paymentStatusTracker.hasActiveCollector() &&
+                paymentStatusTracker.tryClaimCompletion()
+        if (shouldCompleteViaDeepLink) {
+            scope.launch {
+                val outcome = deepLinkCheckoutHandler.completeIfNotHandledByCheckoutScreen(status)
+                if (outcome != null) {
+                    trackDeepLinkCheckoutOutcome(telemetry, outcome)
+                }
+            }
+        }
     }
 
     private fun handleActionIntent(

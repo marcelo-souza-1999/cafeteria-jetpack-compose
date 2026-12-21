@@ -41,7 +41,7 @@ jq -n \
   '{
     contents: [{
       parts: [{
-        text: ($rules + "\n\nAnalise o seguinte git diff de Pull Request e forneca a sua revisao tecnica contendo pontos criticos a serem melhorados de forma direta e incisiva:\n\n" + $diff)
+        text: ($rules + "\n\nAudite rigorosamente o git diff abaixo classificando findings em [P1] (Crítico/Bloqueante) e [P2] (Médio/Importante). Verifique obrigatoriamente: (1) consistência financeira entre UI, cotação e provedor de pagamento (ex: expiração no provedor, alteração de carrinho entre etapas), (2) permissões runtime Android 13+ (ex: POST_NOTIFICATIONS), (3) ciclo de vida/vazamento de ViewModels e Coroutines, (4) segurança de Firestore Rules e Intents, e (5) divergências entre contrato exposto e implementação real. Só aprove sem objeções se nenhum risco P1/P2 existir:\n\n" + $diff)
       }]
     }]
   }' > gemini_request.json
@@ -49,7 +49,7 @@ jq -n \
 rm -f "$TEMP_RULES"
 
 echo "Disparando analise automatizada com a API do Gemini..."
-MODELS=("gemini-3.5-flash-lite" "gemini-3.5-flash" "gemini-2.5-flash" "gemini-2.0-flash")
+MODELS=("gemini-2.5-pro" "gemini-3.5-flash" "gemini-2.5-flash")
 REVIEW_TEXT=""
 
 for MODEL in "${MODELS[@]}"; do

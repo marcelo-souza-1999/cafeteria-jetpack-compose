@@ -15,7 +15,6 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,7 +43,6 @@ import com.targaryen.cafeteria.feature_catalog.catalog.presentation.view.compone
 import com.targaryen.cafeteria.feature_catalog.catalog.presentation.view.components.CatalogDrawerContent
 import com.targaryen.cafeteria.feature_catalog.catalog.presentation.view.components.CatalogSearchBar
 import com.targaryen.cafeteria.feature_catalog.catalog.presentation.view.components.FavoritesScreenStub
-import com.targaryen.cafeteria.feature_catalog.catalog.presentation.view.components.GeminiSimulatorBottomSheet
 import com.targaryen.cafeteria.feature_catalog.catalog.presentation.view.components.LogoutConfirmationDialog
 import com.targaryen.cafeteria.feature_catalog.catalog.presentation.view.components.ProductDetailBottomSheet
 import com.targaryen.cafeteria.feature_catalog.catalog.presentation.view.components.ProductGrid
@@ -106,8 +104,6 @@ fun CatalogScreenContent(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val showLogoutConfirmation = remember { mutableStateOf(false) }
-    val showGeminiSimulator = remember { mutableStateOf(false) }
-    val simulatorSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val pagerState = rememberPagerState(initialPage = 0) { TargaryenTab.entries.size }
 
@@ -142,12 +138,6 @@ fun CatalogScreenContent(
                     scope.launch {
                         drawerState.close()
                         showLogoutConfirmation.value = true
-                    }
-                },
-                onDebugSimulatorClick = {
-                    scope.launch {
-                        drawerState.close()
-                        showGeminiSimulator.value = true
                     }
                 },
             )
@@ -237,7 +227,7 @@ fun CatalogScreenContent(
                     TargaryenTab.PROFILE.ordinal ->
                         ProfileScreen(
                             viewModel = koinViewModel(),
-                            onLogout = { showLogoutConfirmation.value = true },
+                            onLogout = { actions.onLogoutClick() },
                         )
                 }
             }
@@ -259,13 +249,6 @@ fun CatalogScreenContent(
                         actions.onLogoutClick()
                     },
                     onDismiss = { showLogoutConfirmation.value = false },
-                )
-            }
-
-            if (showGeminiSimulator.value) {
-                GeminiSimulatorBottomSheet(
-                    sheetState = simulatorSheetState,
-                    onDismissRequest = { showGeminiSimulator.value = false },
                 )
             }
         }

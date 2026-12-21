@@ -66,6 +66,24 @@ class FirebaseCheckoutTelemetry(
         crashlytics.log("checkout_payment_result status=${status.name}")
     }
 
+    override fun trackPurchase(
+        totalPrice: Double,
+        itemCount: Int,
+        channel: String,
+    ) {
+        loggerDelegate.trackPurchase(totalPrice = totalPrice, itemCount = itemCount, channel = channel)
+        analytics.logEvent(
+            FirebaseAnalytics.Event.PURCHASE,
+            Bundle().apply {
+                putDouble(FirebaseAnalytics.Param.VALUE, totalPrice)
+                putString(FirebaseAnalytics.Param.CURRENCY, CURRENCY_BRL)
+                putInt(PARAM_ITEM_COUNT, itemCount)
+                putString(PARAM_CHANNEL, channel)
+            },
+        )
+        crashlytics.log("purchase value=$totalPrice items=$itemCount channel=$channel")
+    }
+
     override fun trackProcessDeathRestored() {
         loggerDelegate.trackProcessDeathRestored()
         analytics.logEvent(EVENT_PROCESS_DEATH_RESTORED, null)
@@ -101,6 +119,8 @@ class FirebaseCheckoutTelemetry(
         private const val PARAM_ITEM_COUNT = "item_count"
         private const val PARAM_PAYMENT_STATUS = "payment_status"
         private const val PARAM_STAGE = "stage"
+        private const val PARAM_CHANNEL = "channel"
+        private const val CURRENCY_BRL = "BRL"
 
         private const val KEY_LAST_CHECKOUT_STAGE = "last_checkout_stage"
         private const val KEY_LAST_PAYMENT_STATUS = "last_payment_status"

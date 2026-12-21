@@ -6,12 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.targaryen.cafeteria.core_network.tracker.PaymentStatus
 import com.targaryen.cafeteria.core_network.tracker.PaymentStatusTracker
 import com.targaryen.cafeteria.coredatabase.address.AddressProvider
+import com.targaryen.cafeteria.feature_catalog.catalog.domain.model.Product
 import com.targaryen.cafeteria.feature_catalog.catalog.domain.repository.CatalogRepository
 import com.targaryen.cafeteria.feature_checkout.R
 import com.targaryen.cafeteria.feature_checkout.domain.CheckoutRepository
 import com.targaryen.cafeteria.feature_checkout.presentation.intent.CheckoutIntent
 import com.targaryen.cafeteria.feature_checkout.presentation.state.CheckoutState
 import com.targaryen.cafeteria.feature_checkout.telemetry.CheckoutRuntimeDependencies
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +27,41 @@ private const val CEP_LENGTH = 8
 private const val STAGE_CEP_LOOKUP = "cep_lookup"
 private const val STAGE_REVERSE_CEP_LOOKUP = "reverse_cep_lookup"
 private const val STAGE_PAYMENT_PREFERENCE = "payment_preference"
+private const val CHANNEL_UI = "ui"
+
+private fun persistCompletedOrder(
+    scope: CoroutineScope,
+    checkoutRepository: CheckoutRepository,
+    runtimeDependencies: CheckoutRuntimeDependencies,
+    cartItems: List<Product>,
+    status: PaymentStatus,
+) {
+    val userId = runtimeDependencies.userSessionProvider.getCurrentUserId() ?: return
+    if (cartItems.isEmpty()) return
+    val itemsSummary = cartItems.joinToString { product -> "${product.quantityInCart}x ${product.name}" }
+    val totalPrice = cartItems.sumOf { product -> product.price * product.quantityInCart }
+    val orderStatus = if (status == PaymentStatus.SUCCESS) "Aprovado" else "Pendente"
+    if (status == PaymentStatus.SUCCESS) {
+        runtimeDependencies.telemetry.trackPurchase(
+            totalPrice = totalPrice,
+            itemCount = cartItems.size,
+            channel = CHANNEL_UI,
+        )
+    }
+    scope.launch {
+        checkoutRepository
+            .saveOrder(
+                userId = userId,
+                itemsSummary = itemsSummary,
+                totalPrice = totalPrice,
+                status = orderStatus,
+            ).onSuccess { orderId ->
+                if (status == PaymentStatus.PENDING) {
+                    runtimeDependencies.pendingOrderExpirationScheduler.scheduleExpiration(orderId)
+                }
+            }
+    }
+}
 
 @KoinViewModel
 class CheckoutViewModel(
@@ -66,36 +103,17 @@ class CheckoutViewModel(
                 runtimeDependencies.telemetry.trackPaymentResult(status)
                 when (status) {
                     PaymentStatus.SUCCESS, PaymentStatus.PENDING -> {
+                        if (!paymentStatusTracker.tryClaimCompletion()) return@collectLatest
                         isPaymentCompleted = true
                         addressProvider.clearAddress()
-
-                        val userId = runtimeDependencies.userSessionProvider.getCurrentUserId()
-                        val cartItems = uiState.value.cartItems
-                        if (userId != null && cartItems.isNotEmpty()) {
-                            val itemsSummary =
-                                cartItems.joinToString { product ->
-                                    "${product.quantityInCart}x ${product.name}"
-                                }
-                            val totalPrice =
-                                cartItems.sumOf { product ->
-                                    product.price * product.quantityInCart
-                                }
-                            val orderStatus = if (status == PaymentStatus.SUCCESS) "Aprovado" else "Pendente"
-
-                            viewModelScope.launch {
-                                checkoutRepository.saveOrder(
-                                    userId = userId,
-                                    itemsSummary = itemsSummary,
-                                    totalPrice = totalPrice,
-                                    status = orderStatus,
-                                )
-                            }
-                        }
-
-                        viewModelScope.launch {
-                            catalogRepository.clearCart()
-                        }
-
+                        persistCompletedOrder(
+                            scope = viewModelScope,
+                            checkoutRepository = checkoutRepository,
+                            runtimeDependencies = runtimeDependencies,
+                            cartItems = uiState.value.cartItems,
+                            status = status,
+                        )
+                        viewModelScope.launch { catalogRepository.clearCart() }
                         savedStateStore.updateAndSave(uiState, isPaymentCompleted) { state ->
                             state.copy(isRedirecting = false, showSuccessNotice = true)
                         }
@@ -192,12 +210,12 @@ class CheckoutViewModel(
                 if (!isPaymentCompleted) {
                     savedStateStore.updateAndSave(
                         uiState,
-                        isPaymentCompleted,
+                        false,
                     ) { state -> state.copy(isRedirecting = false, showCancelNotice = true) }
                 } else {
                     savedStateStore.updateAndSave(
                         uiState,
-                        isPaymentCompleted,
+                        true,
                     ) { state -> state.copy(isRedirecting = false) }
                 }
             }
@@ -210,7 +228,7 @@ class CheckoutViewModel(
         if (savedAddress.cep.isNotBlank()) {
             val cleanCep = savedAddress.cep.filter { char -> char.isDigit() }
             isPaymentCompleted = false
-            savedStateStore.updateAndSave(uiState, isPaymentCompleted) { state ->
+            savedStateStore.updateAndSave(uiState, false) { state ->
                 state.copy(
                     cep = cleanCep,
                     street = savedAddress.street,
@@ -380,7 +398,7 @@ class CheckoutViewModel(
         }
 
         isPaymentCompleted = false
-        savedStateStore.save(currentState, isPaymentCompleted)
+        savedStateStore.save(currentState, false)
 
         viewModelScope.launch {
             uiState.update { state -> state.copy(isCreatingPreference = true, errorResId = null) }

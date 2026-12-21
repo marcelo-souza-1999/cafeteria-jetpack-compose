@@ -55,26 +55,13 @@ import com.targaryen.cafeteria.feature_catalog.catalog.presentation.model.Produc
 import java.util.Locale
 import com.targaryen.cafeteria.core_designsystem.R as DesignSystemR
 
-private const val SHIPPING_FREE_THRESHOLD = 50.0
-private const val SHIPPING_COST = 5.90
-
-data class CartScreenActions(
-    val onIncreaseQuantity: (ProductUiModel) -> Unit,
-    val onDecreaseQuantity: (ProductUiModel) -> Unit,
-    val onRemoveProduct: (ProductUiModel) -> Unit,
-    val onProductClick: (ProductUiModel) -> Unit,
-    val onCheckoutClick: () -> Unit,
-)
-
 @Composable
 fun CartScreen(
     products: List<ProductUiModel>,
     actions: CartScreenActions,
     modifier: Modifier = Modifier,
 ) {
-    val subtotal = products.sumOf { product -> product.price * product.quantityInCart }
-    val shippingTribute = if (subtotal > SHIPPING_FREE_THRESHOLD || subtotal == 0.0) 0.0 else SHIPPING_COST
-    val total = subtotal + shippingTribute
+    val total = products.sumOf { product -> product.price * product.quantityInCart }
 
     if (products.isEmpty()) {
         EmptyCartState()
@@ -136,43 +123,6 @@ fun CartScreen(
                         .padding(bottom = TargaryenTheme.dimens.spaceNormal),
                 verticalArrangement = Arrangement.spacedBy(TargaryenTheme.dimens.spaceSmall),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(DesignSystemR.string.cart_label_subtotal),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SilverHair,
-                    )
-                    Text(
-                        text = String.format(Locale.US, "R$ %.2f", subtotal),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TargaryenWhite,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(DesignSystemR.string.cart_label_shipping),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SilverHair,
-                    )
-                    Text(
-                        text =
-                            if (shippingTribute == 0.0) {
-                                stringResource(DesignSystemR.string.cart_label_shipping_free)
-                            } else {
-                                String.format(Locale.US, "R$ %.2f", shippingTribute)
-                            },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (shippingTribute == 0.0) ValyrianGold else TargaryenWhite,
-                    )
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

@@ -11,6 +11,9 @@ import com.targaryen.cafeteria.feature_catalog.catalog.domain.model.Product
 import com.targaryen.cafeteria.feature_checkout.domain.CheckoutRepository
 import kotlinx.coroutines.tasks.await
 import org.koin.core.annotation.Single
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 @Single
 class CheckoutRepositoryImpl(
@@ -50,11 +53,16 @@ class CheckoutRepositoryImpl(
                 failure = "cafeteria://checkout/failure",
                 pending = "cafeteria://checkout/pending",
             )
+        val now = OffsetDateTime.now(ZoneOffset.UTC)
+        val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
         val request =
             MpPreferenceRequest(
                 items = items,
                 backUrls = backUrls,
                 autoReturn = "all",
+                expires = true,
+                expirationDateFrom = now.format(formatter),
+                expirationDateTo = now.plusMinutes(PREFERENCE_EXPIRATION_MINUTES).format(formatter),
             )
         return mercadoPagoDataSource.createPreference(request)
     }
@@ -64,7 +72,7 @@ class CheckoutRepositoryImpl(
         itemsSummary: String,
         totalPrice: Double,
         status: String,
-    ): Result<Unit> =
+    ): Result<String> =
         try {
             val orderData =
                 hashMapOf(
@@ -74,8 +82,34 @@ class CheckoutRepositoryImpl(
                     "status" to status,
                     "dateMillis" to System.currentTimeMillis(),
                 )
-            firestore.collection("orders").add(orderData).await()
-            Result.success(Unit)
+            val docRef = firestore.collection(COLLECTION_ORDERS).add(orderData).await()
+            Result.success(docRef.id)
+        } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+            Result.failure(e)
+        } catch (e: com.google.firebase.FirebaseException) {
+            Result.failure(e)
+        }
+
+    override suspend fun cancelPendingOrderIfExpired(
+        orderId: String,
+        reason: String,
+    ): Result<Boolean> =
+        try {
+            val docRef = firestore.collection(COLLECTION_ORDERS).document(orderId)
+            val snapshot = docRef.get().await()
+            val currentStatus = snapshot.getString("status")
+            if (snapshot.exists() && currentStatus == STATUS_PENDING) {
+                docRef
+                    .update(
+                        mapOf(
+                            "status" to STATUS_CANCELLED,
+                            "cancellationReason" to reason,
+                        ),
+                    ).await()
+                Result.success(true)
+            } else {
+                Result.success(false)
+            }
         } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
             Result.failure(e)
         } catch (e: com.google.firebase.FirebaseException) {
@@ -83,6 +117,10 @@ class CheckoutRepositoryImpl(
         }
 
     companion object {
+        private const val COLLECTION_ORDERS = "orders"
+        private const val STATUS_PENDING = "Pendente"
+        private const val STATUS_CANCELLED = "Cancelado"
         private const val ERROR_EMPTY_CART = "Carrinho vazio"
+        private const val PREFERENCE_EXPIRATION_MINUTES = 5L
     }
 }

@@ -8,6 +8,9 @@ data class MpPreferenceRequest(
     @SerialName("items") val items: List<MpItemRequest>,
     @SerialName("back_urls") val backUrls: MpBackUrls? = null,
     @SerialName("auto_return") val autoReturn: String? = null,
+    @SerialName("expires") val expires: Boolean? = null,
+    @SerialName("expiration_date_from") val expirationDateFrom: String? = null,
+    @SerialName("expiration_date_to") val expirationDateTo: String? = null,
 )
 
 @Serializable

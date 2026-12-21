@@ -25,7 +25,13 @@ import com.targaryen.cafeteria.feature_catalog.chat.appfunctions.ToggleFavoriteR
 import com.targaryen.cafeteria.feature_catalog.chat.appfunctions.ToggleFavoriteResponse
 import com.targaryen.cafeteria.feature_catalog.chat.domain.usecase.SendChatMessageUseCase
 import com.targaryen.cafeteria.feature_checkout.appfunctions.CheckoutAppFunctions
+import com.targaryen.cafeteria.feature_checkout.appfunctions.ConfirmCheckoutPaymentRequest
+import com.targaryen.cafeteria.feature_checkout.appfunctions.ConfirmCheckoutPaymentResponse
+import com.targaryen.cafeteria.feature_checkout.appfunctions.DeliveryAddressResponse
 import com.targaryen.cafeteria.feature_checkout.appfunctions.OrderStatusResponse
+import com.targaryen.cafeteria.feature_checkout.appfunctions.PrepareCheckoutPaymentRequest
+import com.targaryen.cafeteria.feature_checkout.appfunctions.PrepareCheckoutPaymentResponse
+import com.targaryen.cafeteria.feature_checkout.appfunctions.SetDeliveryAddressRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -141,6 +147,39 @@ abstract class BaseCafeteriaAppFunctionService : AppFunctionService() {
         withContext(Dispatchers.IO) {
             telemetry.traceAppFunction("getLastOrderStatus") {
                 checkoutAppFunctions.getLastOrderStatus()
+            }
+        }
+
+    /**
+     * Consulta o CEP no ViaCEP e salva o endereço de entrega do usuário no repositório local.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    suspend fun setDeliveryAddress(request: SetDeliveryAddressRequest): DeliveryAddressResponse =
+        withContext(Dispatchers.IO) {
+            telemetry.traceAppFunction("setDeliveryAddress") {
+                checkoutAppFunctions.setDeliveryAddress(request)
+            }
+        }
+
+    /**
+     * Etapa 1 (Human-in-the-Loop): Prepara o pagamento do carrinho e gera token de confirmação sem cobrar.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    suspend fun prepareCheckoutPayment(request: PrepareCheckoutPaymentRequest): PrepareCheckoutPaymentResponse =
+        withContext(Dispatchers.IO) {
+            telemetry.traceAppFunction("prepareCheckoutPayment") {
+                checkoutAppFunctions.prepareCheckoutPayment(request)
+            }
+        }
+
+    /**
+     * Etapa 2 (Human-in-the-Loop): Confirma o token aprovado pelo usuário e gera a cobrança no Mercado Pago.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    suspend fun confirmCheckoutPayment(request: ConfirmCheckoutPaymentRequest): ConfirmCheckoutPaymentResponse =
+        withContext(Dispatchers.IO) {
+            telemetry.traceAppFunction("confirmCheckoutPayment") {
+                checkoutAppFunctions.confirmCheckoutPayment(request)
             }
         }
 
