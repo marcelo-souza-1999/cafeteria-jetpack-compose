@@ -33,6 +33,12 @@ android {
             .get()
             .toInt()
 
+    val secretsFile = rootProject.file("secrets.properties")
+    val secrets = Properties()
+    if (secretsFile.exists()) {
+        secretsFile.inputStream().use { stream -> secrets.load(stream) }
+    }
+
     defaultConfig {
         applicationId = "com.targaryen.cafeteria.app"
         minSdk =
@@ -48,16 +54,37 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        val secretsFile = rootProject.file("secrets.properties")
-        val secrets = Properties()
-        if (secretsFile.exists()) {
-            secretsFile.inputStream().use { secrets.load(it) }
-        }
         val mpPublicKey = secrets.getProperty("MERCADO_PAGO_PUBLIC_KEY", "")
         val mpAccessToken = secrets.getProperty("MERCADO_PAGO_ACCESS_TOKEN", "")
 
         buildConfigField("String", "MERCADO_PAGO_PUBLIC_KEY", "\"$mpPublicKey\"")
         buildConfigField("String", "MERCADO_PAGO_ACCESS_TOKEN", "\"$mpAccessToken\"")
+    }
+
+    signingConfigs {
+        val storeFilePath =
+            secrets.getProperty("RELEASE_STORE_FILE") ?: System.getenv("RELEASE_STORE_FILE")
+        val storePasswordValue =
+            secrets.getProperty("RELEASE_STORE_PASSWORD") ?: System.getenv("RELEASE_STORE_PASSWORD")
+        val keyAliasValue =
+            secrets.getProperty("RELEASE_KEY_ALIAS") ?: System.getenv("RELEASE_KEY_ALIAS")
+        val keyPasswordValue =
+            secrets.getProperty("RELEASE_KEY_PASSWORD") ?: System.getenv("RELEASE_KEY_PASSWORD")
+        val hasReleaseSigning =
+            !storeFilePath.isNullOrBlank() &&
+                !storePasswordValue.isNullOrBlank() &&
+                !keyAliasValue.isNullOrBlank() &&
+                !keyPasswordValue.isNullOrBlank() &&
+                rootProject.file(storeFilePath).exists()
+
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(storeFilePath)
+                storePassword = storePasswordValue
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+            }
+        }
     }
 
     flavorDimensions += "environment"
@@ -83,6 +110,9 @@ android {
 
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { releaseSigning ->
+                signingConfig = releaseSigning
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

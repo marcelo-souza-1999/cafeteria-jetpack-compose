@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +67,7 @@ private sealed interface CropImageState {
     data object Error : CropImageState
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileCropImageDialog(
     imageUri: Uri,
@@ -119,7 +122,7 @@ fun ProfileCropImageDialog(
         }
         is CropImageState.Success -> {
             val bitmap = state.bitmap
-            val scale = remember { mutableFloatStateOf(1f) }
+            val sliderState = rememberSliderState(value = 1f, trackRange = 1f..3f)
             val offsetX = remember { mutableFloatStateOf(0f) }
             val offsetY = remember { mutableFloatStateOf(0f) }
 
@@ -171,8 +174,8 @@ fun ProfileCropImageDialog(
                                                 offsetY.floatValue += pan.y
                                             }
                                         }.graphicsLayer(
-                                            scaleX = scale.floatValue,
-                                            scaleY = scale.floatValue,
+                                            scaleX = sliderState.value,
+                                            scaleY = sliderState.value,
                                             translationX = offsetX.floatValue,
                                             translationY = offsetY.floatValue,
                                         ),
@@ -186,9 +189,8 @@ fun ProfileCropImageDialog(
                             style = MaterialTheme.typography.labelSmall,
                         )
                         Slider(
-                            value = scale.floatValue,
-                            onValueChange = { newScale -> scale.floatValue = newScale },
-                            valueRange = 1f..3f,
+                            state = sliderState,
+                            onValueChange = { newScale -> sliderState.value = newScale },
                             colors =
                                 androidx.compose.material3.SliderDefaults.colors(
                                     thumbColor = ValyrianGold,
@@ -211,7 +213,7 @@ fun ProfileCropImageDialog(
                                 val croppedBitmap =
                                     ProfileUtils.cropBitmap(
                                         originalBitmap = bitmap,
-                                        scale = scale.floatValue,
+                                        scale = sliderState.value,
                                         offsetX = offsetX.floatValue,
                                         offsetY = offsetY.floatValue,
                                         containerSizePx = containerSizePx,
