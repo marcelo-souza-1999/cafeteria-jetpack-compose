@@ -12,6 +12,8 @@ out/
 *.ipr
 /local.properties
 /secrets.properties
+*.jks
+*.keystore
 .externalNativeBuild/
 .cxx/
 captures/

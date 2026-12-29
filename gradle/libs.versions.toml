@@ -7,16 +7,16 @@ compileSdkMinor = "1"
 minSdk = "26"
 targetSdk = "37"
 jvmTarget = "21"
-ksp = "2.3.15"
+ksp = "2.3.16"
 google-services = "4.6.0"
 detekt = "1.23.8"
 kover = "0.9.11"
 ktlint = "15.0.1"
 
 # --- AndroidX, Core & Lifecycle ---
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 lifecycleRuntimeKtx = "2.11.1"
-activityCompose = "1.13.0"
+activityCompose = "1.13.1"
 workRuntimeKtx = "2.12.0"
 
 # --- Jetpack Compose & UI ---
@@ -47,7 +47,7 @@ kotlinxSerializationCore = "1.13.0"
 # --- Imagens & Network ---
 coil = "3.7.0"
 okhttp = "5.5.1"
-ktor = "3.6.2"
+ktor = "3.6.3"
 
 # --- Inteligência Artificial & AppFunctions ---
 appfunctions = "1.0.0"
@@ -65,6 +65,7 @@ espressoCore = "3.7.0"
 mockk = "1.14.13"
 turbine = "1.2.1"
 robolectric = "4.18.1"
+pactConsumer = "4.7.7"
 
 [libraries]
 # --- AndroidX & Core ---
@@ -145,6 +146,7 @@ mockk-io = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric"}
 turbine-test = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine"}
+pact-consumer-junit = { group = "au.com.dius.pact.consumer", name = "junit", version.ref = "pactConsumer" }
 koin-test = { group = "io.insert-koin", name = "koin-test", version.ref = "koin" }
 koin-test-junit = { group = "io.insert-koin", name = "koin-test-junit4", version.ref = "koin" }
 coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }

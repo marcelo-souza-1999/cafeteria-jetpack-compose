@@ -86,8 +86,20 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.mockk.io)
     testImplementation(libs.turbine.test)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.pact.consumer.junit)
 }
 
 koinCompiler {
     compileSafety = true
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty(
+        "pact.rootDir",
+        layout.buildDirectory
+            .dir("pacts")
+            .get()
+            .asFile.absolutePath,
+    )
 }

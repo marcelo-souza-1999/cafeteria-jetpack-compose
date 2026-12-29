@@ -1,5 +1,7 @@
 package com.targaryen.cafeteria.core_network.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -26,7 +28,10 @@ data class MpItemRequest(
     @SerialName("title") val title: String,
     @SerialName("quantity") val quantity: Int,
     @SerialName("unit_price") val unitPrice: Double,
-    @SerialName("currency_id") val currencyId: String = "BRL",
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault
+    @SerialName("currency_id")
+    val currencyId: String = "BRL",
     @SerialName("description") val description: String? = null,
     @SerialName("picture_url") val pictureUrl: String? = null,
 )

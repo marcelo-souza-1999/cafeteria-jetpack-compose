@@ -4,7 +4,8 @@
 
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">api.mercadopago.com</domain>
-        <pin-set expiration="2027-01-01">
+        <!-- Leaf atual expira em 2027-01-03; backup CA DigiCert Global G2 valida ate 2031-03-29 -->
+        <pin-set expiration="2027-07-01">
             <!-- Leaf: api.mercadopago.com -->
             <pin digest="SHA-256">Q5e9IjinLnYLRBWWwhoJ3xHWV1T11e5sQLwRXNQKxKM=</pin>
             <!-- Backup CA: DigiCert Global G2 TLS RSA SHA256 2020 CA1 -->
